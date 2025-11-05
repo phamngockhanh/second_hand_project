@@ -1,0 +1,62 @@
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql-container
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: second_hand_be
+      MYSQL_USER: backenduser
+      MYSQL_PASSWORD: backendpassword
+    ports:
+      - "3307:3306"  # tránh trùng cổng local
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  springboot:
+    build: .
+    container_name: springboot-container
+    ports:
+      - "8081:8080"  
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/second_hand_be
+      SPRING_DATASOURCE_USERNAME: backenduser
+      SPRING_DATASOURCE_PASSWORD: backendpassword
+    depends_on:
+      - mysql
+      - keycloak
+
+  frontend:
+    build:
+      context: ./second_hand_project
+      dockerfile: Dockerfile
+      args:
+        REACT_APP_BACKEND_URL: http://springboot:8080
+    container_name: frontend-container
+    ports:
+      - "3000:80"
+    depends_on:
+      - springboot
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.0
+    container_name: keycloak
+    command: ["start-dev"]
+    environment:
+      KC_DB: dev-mem
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    ports:
+      - "8080:8080"
+    depends_on:
+      - mysql
+
+    
+volumes:
+  mysql_data:
